@@ -1,101 +1,132 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
+import { Separator } from "@/components/ui/separator";
+import { ProductForm } from "@/components/ProductForm";
+import { ResultCards } from "@/components/ResultCards";
+import { SkeletonCards } from "@/components/SkeletonCards";
+import { AlertCircle, Sparkles } from "lucide-react";
+import type { FormData, GenerateResult } from "@/types";
+
+type Status = "idle" | "loading" | "success" | "error";
+
+function EmptyState() {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[320px] rounded-xl border border-dashed border-border/30 text-center p-8">
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-violet-500/10 mb-3">
+        <Sparkles className="h-5 w-5 text-violet-400/70" />
+      </div>
+      <p className="text-sm font-medium text-foreground/60">Your copy will appear here</p>
+      <p className="mt-1 text-xs text-muted-foreground/60">
+        Fill in the form and hit Generate Copy
+      </p>
+    </div>
+  );
+}
+
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[320px] rounded-xl border border-red-500/20 bg-red-500/5 text-center p-8">
+      <AlertCircle className="h-8 w-8 text-red-400 mb-3" />
+      <p className="text-sm font-medium text-foreground/80">Something went wrong</p>
+      <p className="mt-1 mb-4 max-w-xs text-xs text-muted-foreground">{message}</p>
+      <button
+        onClick={onRetry}
+        className="text-xs text-violet-400 hover:text-violet-300 underline underline-offset-2 transition-colors"
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
 
 export default function Home() {
-  return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
+  const [status, setStatus] = useState<Status>("idle");
+  const [result, setResult] = useState<GenerateResult | null>(null);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [genTime, setGenTime] = useState<string | null>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+  async function handleSubmit(data: FormData) {
+    setStatus("loading");
+    setResult(null);
+    setErrorMsg("");
+    setGenTime(null);
+    const start = Date.now();
+
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      const json = await res.json();
+
+      if (!res.ok) {
+        throw new Error(json.error ?? "Failed to generate copy.");
+      }
+
+      setGenTime(((Date.now() - start) / 1000).toFixed(1));
+      setResult(json as GenerateResult);
+      setStatus("success");
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Unexpected error occurred.");
+      setStatus("error");
+    }
+  }
+
+  function handleGenerateAgain() {
+    setStatus("idle");
+    setResult(null);
+    setGenTime(null);
+  }
+
+  return (
+    <div className="min-h-screen bg-[#0C0C0C]">
+      {/* ── Header ── */}
+      <header className="sticky top-0 z-10 border-b border-border/30 bg-[#0C0C0C]/80 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-4 sm:px-6">
+          <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-violet-400 to-cyan-400 bg-clip-text text-transparent select-none">
+            nexcopy
+          </span>
+          <Separator orientation="vertical" className="h-4 bg-border/50" />
+          <span className="text-sm text-muted-foreground">
+            AI copy for e-commerce brands
+          </span>
+        </div>
+      </header>
+
+      {/* ── Main ── */}
+      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8 lg:items-start">
+          {/* Left — Form (sticky on desktop) */}
+          <div className="lg:sticky lg:top-[73px]">
+            <ProductForm
+              onSubmit={handleSubmit}
+              isLoading={status === "loading"}
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+          </div>
+
+          {/* Right — Results panel */}
+          <div>
+            {status === "idle" && <EmptyState />}
+            {status === "loading" && <SkeletonCards />}
+            {status === "success" && result && (
+              <ResultCards
+                result={result}
+                generationTime={genTime}
+                onGenerateAgain={handleGenerateAgain}
+              />
+            )}
+            {status === "error" && (
+              <ErrorState
+                message={errorMsg}
+                onRetry={() => setStatus("idle")}
+              />
+            )}
+          </div>
         </div>
       </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
     </div>
   );
 }
